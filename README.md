@@ -1,388 +1,162 @@
 # Cyber-Defense-Lab
-End-to-End Cyber Defense Lab – Semester III Cybersecurity Skill Lab Project 25.
-1. Project Overview
 
-The Cyber-Defense-Lab is an academic cybersecurity project designed to demonstrate practical cyber-defence concepts through an isolated virtual laboratory environment.
+**End-to-End Cyber Defense Lab - Project 25, Semester III Cybersecurity Skill Lab**
+BMS College of Engineering, Bengaluru
 
-The project focuses on monitoring network traffic, analysing packets, identifying reconnaissance activities, developing Python-based security tools, and understanding security threats through the STRIDE threat-modelling framework.
+> Team details: *(add team number, team name, member names and USNs here)*
 
-The laboratory uses Kali Linux and VMware to create a controlled environment for conducting authorised security experiments.
+## 1. Project Overview
 
-2. Project Objectives
+An isolated virtual cybersecurity laboratory used to practise defensive security: monitoring and analysing network traffic, checking ports, detecting port-scan behaviour, and modelling threats with STRIDE. The lab is the foundation for later semesters (VAPT, SOC monitoring, hardening).
 
-The main objectives of this project are:
+All experiments were performed **only inside the isolated Host-only lab network (192.168.75.0/24)**. The real campus network and public IP addresses were never scanned or captured.
 
-To establish an isolated cybersecurity testing environment.
+## 2. Objectives
 
-To monitor and analyse network traffic.
+- Build an isolated lab and prove its isolation.
+- Capture and analyse baseline traffic with TShark and Wireshark.
+- Write a safe Python port checker restricted to the lab subnet.
+- Write a Python scan detector that alerts on port-scan behaviour in a capture.
+- Document assets, ports, communication paths and the attack surface.
+- Build a STRIDE model, a risk table (Likelihood x Impact) and preventive, detective and corrective controls.
 
-To understand port scanning and reconnaissance activities.
+## 3. Lab Environment
 
-To inspect network packets using Wireshark and TShark.
+| Component | Configuration |
+|---|---|
+| Host | Windows 11 laptop (8 GB RAM), VMware Workstation |
+| Lab VM | Kali Linux (1 VM, 2 GB RAM) |
+| Network mode | VMware **Host-only**, 192.168.75.0/24 |
+| Kali IP | 192.168.75.128/24 (DHCP-assigned) |
+| Windows host adapter | 192.168.75.1 (used as a second device) |
+| Test service | Python `http.server` on port 8080, a **local test service on Kali, not a second VM** |
+| Tools | Wireshark, TShark, Python 3.14.7 |
 
-To develop Python-based security tools.
+**Isolation proof:** `ip route` shows no default route, and `ping 8.8.8.8` returns "Network is unreachable".
+A VMware snapshot was taken before the network change.
 
-To understand network protocols and HTTP communication.
+## 4. Architecture
 
-To perform STRIDE-based threat modelling.
+- Diagram: [`diagrams/network-architecture.png`](diagrams/network-architecture.png)
+- Data-flow diagram with trust boundaries: [`diagrams/stride-data-flow.png`](diagrams/stride-data-flow.png)
 
-To identify security risks and recommend appropriate controls.
+## 5. Repository Structure
 
-To demonstrate preventive, detective and corrective security measures.
-
-3. Lab Environment
-
-The project uses the following technical environment:
-
-Component
-
-Configuration
-
-Hypervisor
-
-VMware
-
-Operating System
-
-Kali Linux
-
-Network Mode
-
-Host-only
-
-Lab IP Address
-
-192.168.75.128
-
-Network Subnet
-
-192.168.75.0/24
-
-Packet Analysis
-
-Wireshark and TShark
-
-Programming Language
-
-Python
-
-HTTP Test Service
-
-Python SimpleHTTPServer
-
-The Host-only network configuration provides an isolated environment for conducting laboratory experiments without exposing the testing environment directly to external networks.
-
-4. System Architecture
-
-The project follows a virtualised cybersecurity laboratory architecture.
-
-The major components include:
-
-Virtual Environment: VMware provides the virtual machine infrastructure.
-
-Kali Linux: Acts as the primary cybersecurity testing and monitoring system.
-
-Network Interface: Provides communication within the isolated host-only network.
-
-Traffic Monitoring: Wireshark and TShark capture and analyse network packets.
-
-Python Security Tool: The port checker performs authorised TCP port checks within the configured lab subnet.
-
-Documentation and Analysis: Experiment results, security observations and threat assessments are documented.
-
-The current HTTP experiment includes communication with a local test service. Genuine communication between two separate devices remains a planned experiment.
-
-5. Repository Structure
-
-The repository is organised into the following directories:
-
+```text
 Cyber-Defense-Lab/
-│
-├── captures/
-│   └── README.md
-│
-├── diagrams/
-│   └── README.md
-│
-├── docs/
-│   ├── lab_setup.md
-│   └── diagrams/
-│
-├── screenshots/
-│   ├── 11_scan_detected.png
-│   ├── 12_cleartext_http.png
-│   ├── 13_protocol_hierarchy.png
-│   └── README.md
-│
-├── scripts/
-│   ├── port_checker.py
-│   └── README.md
-│
-└── README.md
+├── README.md
+├── captures/        (documentation only; PCAP files are not published)
+├── diagrams/        network-architecture.png, stride-data-flow.png
+├── docs/            lab_setup.md, lab-analysis.md, scan_alerts.log
+├── scripts/         port_checker.py, scan_detector.py
+└── screenshots/     evidence images
+```
+
+## 6. Experiments and Results
+
+| # | Experiment | Result |
+|---|---|---|
+| 1 | Isolation check | No default route; `ping 8.8.8.8` fails |
+| 2 | Service verification | `ss -tulnp` before: no listening ports. After: only 8080/tcp (`python3`) |
+| 3 | Baseline capture (`any` interface) | 91 frames, 55 s. IPv4 89 (TCP 60, UDP/DNS 24, ICMP 5), ARP 2. HTTP is 10 frames inside TCP |
+| 4 | Cleartext HTTP (loopback) | GET / answered 200 OK; response banner `SimpleHTTP/0.6 Python/3.14.7` readable |
+| 5 | **Two-device HTTP** | Windows (192.168.75.1) to Kali (192.168.75.128): 5 GET `/` (200) and 5 GET `/favicon.ico` (404). Top conversation 119 frames, 16 kB. Request exposes the Host header and browser User-Agent |
+| 6 | Port checker | 8 ports checked; only 8080 open. Addresses outside the lab (for example 8.8.8.8) are refused |
+| 7 | Scan detector, negative test | Normal browsing, 1 port: **no alert** |
+| 8 | Scan detector, positive test | `port_checker.py` scan, 8 ports from one source: **ALERT**, logged in `docs/scan_alerts.log` |
+
+Honest notes:
+- The baseline HTTP and the scan detector's positive test ran **Kali to its own IP (loopback)**. Genuine two-device HTTP is experiment 5.
+- ICMP echo and DNS requests to 192.168.75.1 received no replies in the captures. The likely cause is the Windows firewall, which was not verified.
+
+## 7. Python Tools
+
+### `scripts/port_checker.py`
+Checks TCP ports 21, 22, 23, 80, 443, 445, 3389 and 8080 on one target. It **refuses any IP outside 192.168.75.0/24** and exits before opening any socket.
+```bash
+python3 scripts/port_checker.py              # default target 192.168.75.128
+python3 scripts/port_checker.py 8.8.8.8      # REFUSED
+```
+
+### `scripts/scan_detector.py`
+Reads a PCAP **offline** with tshark (sends nothing to the network), counts distinct destination ports targeted by TCP SYN packets from each source, and alerts when the count reaches the threshold (default 5). Alerts are appended to `scan_alerts.log`.
+```bash
+python3 scripts/scan_detector.py captures/twodevice.pcap      # no alert
+python3 scripts/scan_detector.py captures/scan_test.pcap 5    # ALERT
+```
+Limitation: it is a batch detector, not real-time.
+
+## 8. STRIDE and Risk (summary)
+
+Risk = Likelihood x Impact (each 1 to 5). Scores are analyst estimates. Full tables are in [`docs/lab-analysis.md`](docs/lab-analysis.md).
+
+| STRIDE | Threat | Asset | L x I |
+|---|---|---|---|
+| Information Disclosure | Cleartext HTTP exposes Host, User-Agent and server banner | HTTP test service | 4 x 3 = 12 |
+| Denial of Service | Connection flood on port 8080 | HTTP test service | 3 x 3 = 9 |
+| Repudiation | Server log only on a terminal, no persistent record | Test service / Kali | 4 x 2 = 8 |
+| Tampering | Page or script changed with no integrity check | Service, scripts | 2 x 4 = 8 |
+| Elevation of Privilege | Capture tools run as root | Kali VM | 2 x 4 = 8 |
+| Spoofing | Fake ARP replies on the host-only segment | Kali to host path | 2 x 3 = 6 |
+
+Threats are modelled conceptually. No attack was carried out against any asset.
+
+## 9. Security Controls
+
+| Type | Implemented | Planned |
+|---|---|---|
+| Preventive | Host-only isolation; subnet guard in `port_checker.py` | HTTPS/TLS; hide server banner; least privilege |
+| Detective | TShark/Wireshark analysis; offline `scan_detector.py` with alert log | Persistent logging; real-time detection |
+| Corrective | VMware snapshot restore | Patching; configuration review |
+
+## 10. Screenshots and Evidence
+
+Stored in [`screenshots/`](screenshots/):
+
+| File | Shows |
+|---|---|
+| `01_kali_baseline.png` | Kali RAM, disk and IP |
+| `02_routes_ports.png` | Route table (no default route) and `ss` showing only 8080 |
+| `03_isolation.png` | `ping 8.8.8.8` unreachable |
+| `10_python_script.png` | Port checker scan and refusal |
+| `11_scan_detected.png` | 8 SYN packets on loopback |
+| `12_cleartext_http.png` | Cleartext HTTP request/response and banner (loopback) |
+| `13_protocol_hierarchy.png` | Protocol hierarchy, 91 frames |
+| `twodevice_pcp_http_output.png` | Two-device HTTP, conversations and User-Agent |
+| `detector_no_alert.png` | Detector: normal traffic, no alert |
+| `alert_kali-kaliip.png` | Detector: ALERT and log entry |
+| `server_log.png` | HTTP server log with requests from 192.168.75.1 |
+
+## 11. Setup
+
+1. Install VMware Workstation and a Kali Linux VM.
+2. Set the VM network adapter to **Host-only** and confirm `ip route` has no default route.
+3. Confirm the Kali IP (`ip a show eth0`). If it is not 192.168.75.128, update `LAB_NET` and `DEFAULT_TARGET` in `scripts/port_checker.py`.
+4. Start the test service:
+   `cd webroot && python3 -m http.server 8080 --bind <kali-ip>`
+5. Capture traffic (tshark under sudo cannot write to the home folder, so capture to `/tmp` and copy):
+   `sudo tshark -i any -a duration:60 -w /tmp/test.pcap`
+6. Run the tools from the repository root (see section 7).
+
+## 12. Limitations
+
+- One VM only; the web service is local to Kali.
+- The scan detector is offline and its positive test was a loopback scan.
+- HTTPS/TLS comparison is not implemented.
+- Raw PCAP files are **not published**: they contain MAC addresses, IPs and browser details.
+
+## 13. Roadmap
 
-Directory descriptions:
+| Semester | Focus | Validation |
+|---|---|---|
+| III (this work) | Lab, baseline, STRIDE, risk | Isolation proven; captures analysed; 6 STRIDE categories mapped |
+| IV | Authorised VAPT | Findings report; retest after fixes |
+| V | SOC monitoring and incident response | Alerts for test attacks; response time recorded |
+| VI | Hardening and secure Azure deployment | Re-scan shows fewer findings; deployment checklist passed |
 
-captures/ – Documentation related to network traffic captures.
+## 14. Conclusion
 
-diagrams/ – Project architecture and diagram documentation.
+The lab shows, with real evidence, that a small isolated environment can support traffic analysis, safe port checking, scan detection and threat modelling. It is the base for authorised VAPT, SOC monitoring and hardening in later semesters.
 
-docs/ – Laboratory setup instructions and supporting documentation.
-
-screenshots/ – Evidence collected from completed experiments.
-
-scripts/ – Python-based cybersecurity utilities.
-
-README.md – Main project documentation.
-
-6. Implemented Experiments
-
-The following experiments have been conducted:
-
-Experiment 1: Port Reconnaissance Analysis
-
-Simulated port reconnaissance activity was examined using packet analysis tools.
-
-The experiment demonstrates how TCP SYN activity can be observed and analysed to understand reconnaissance behaviour.
-
-The existing evidence includes a local loopback capture, so it does not demonstrate communication between two separate devices.
-
-Experiment 2: HTTP Traffic Inspection
-
-HTTP communication was examined using Wireshark and TShark.
-
-The experiment involved a Python-based HTTP test service running on port 8080.
-
-The captured traffic demonstrated:
-
-HTTP GET requests.
-
-HTTP 200 OK responses.
-
-Client and server communication.
-
-Visibility of HTTP application-layer information.
-
-Server software banner disclosure.
-
-This experiment demonstrates why unencrypted HTTP traffic can expose information.
-
-Experiment 3: Protocol Hierarchy Analysis
-
-Network traffic was analysed using Wireshark and TShark protocol hierarchy statistics.
-
-The baseline capture contained:
-
-IPv4
-
-TCP
-
-UDP
-
-DNS
-
-HTTP
-
-ICMP
-
-ARP
-
-The analysis helped identify the protocols present in the captured traffic and understand their distribution.
-
-7. Python Port Checker
-
-The project includes a Python-based tool named port_checker.py.
-
-The tool is designed to check TCP ports within an authorised laboratory network.
-
-Main functionality:
-
-Performs TCP port checks.
-
-Restricts testing to the configured authorised subnet.
-
-Helps identify accessible ports.
-
-Supports basic network security assessment.
-
-The subnet restriction helps prevent accidental testing outside the intended laboratory environment.
-
-The existing implementation is maintained in the scripts/ directory.
-
-8. STRIDE Threat Modelling
-
-STRIDE is a threat-modelling methodology used to identify and classify potential security threats.
-
-The project uses all six STRIDE categories:
-
-Threat
-
-Description
-
-Spoofing
-
-Pretending to be another user or system.
-
-Tampering
-
-Unauthorised modification of data.
-
-Repudiation
-
-Denying an action without sufficient evidence to establish accountability.
-
-Information Disclosure
-
-Exposure of confidential or sensitive information.
-
-Denial of Service
-
-Disrupting the availability of a system or service.
-
-Elevation of Privilege
-
-Obtaining permissions beyond the authorised access level.
-
-The threat-modelling exercise helps identify potential risks and understand how security controls can reduce their impact.
-
-Further threat-to-component mapping and final diagram review are part of the remaining documentation work.
-
-9. Security Controls
-
-Security controls are categorised into three major types.
-
-Preventive Controls
-
-These controls aim to prevent security incidents before they occur.
-
-Examples:
-
-Network isolation.
-
-Access restrictions.
-
-Subnet-based testing limitations.
-
-Secure communication protocols.
-
-Detective Controls
-
-These controls help identify suspicious activities and security incidents.
-
-Examples:
-
-Network traffic monitoring.
-
-Packet inspection.
-
-Port activity analysis.
-
-Security event logging.
-
-Corrective Controls
-
-These controls help restore normal operation and address identified security issues.
-
-Examples:
-
-Blocking unauthorised access.
-
-Correcting insecure configurations.
-
-Applying security updates.
-
-Reviewing and improving security policies.
-
-These controls provide a foundation for improving the security of the laboratory environment.
-
-10. Screenshots - provided in readme files of screenshots folder
-
-11. Installation and Setup
-
-Prerequisites
-
-VMware Workstation or a compatible VMware hypervisor.
-
-Kali Linux virtual machine.
-
-Python.
-
-Wireshark.
-
-TShark.
-
-Git (for repository access).
-
-Laboratory Configuration
-
-Set up the Kali Linux virtual machine in VMware.
-
-Configure the virtual network using Host-only mode.
-
-Verify the laboratory IP address.
-
-Ensure the testing environment remains isolated.
-
-Install or verify the required packet analysis tools.
-
-Navigate to the project directory.
-
-Review the existing Python security scripts before execution.
-
-Running the Python Tool
-
-The main Python utility is located at:
-
-scripts/port_checker.py
-
-Run the tool from the project directory using Python, following the arguments and usage instructions defined in the existing script.
-
-All testing must remain within the authorised laboratory subnet.
-
-12. Project Limitations
-
-The current implementation has certain limitations:
-
-The reconnaissance evidence currently includes local loopback testing.
-
-Genuine two-device communication has not yet been demonstrated.
-
-Automated threshold-based port scan detection is still pending.
-
-The baseline packet capture requires final privacy review before any public release.
-
-Final architecture diagrams and threat-to-component mapping require completion.
-
-HTTPS traffic analysis and comparison are planned enhancements.
-
-13. Future Enhancements
-
-The project can be extended through the following improvements:
-
-Implement genuine two-device network communication.
-
-Develop automated port scan detection.
-
-Introduce threshold-based suspicious activity alerts.
-
-Improve security event logging and reporting.
-
-Demonstrate HTTPS and TLS communication.
-
-Study server banner disclosure and mitigation.
-
-Improve STRIDE threat-to-component mapping.
-
-Add more network traffic analysis experiments.
-
-Expand the project documentation and security assessment.
-
-14. Conclusion
-
-The Cyber-Defense-Lab project provides practical exposure to network monitoring, packet analysis, basic security testing, Python-based security utilities and threat modelling.
-
-By combining an isolated virtual environment with network analysis tools and security assessment techniques, the project demonstrates important cybersecurity concepts in a controlled laboratory setting.
-
-The project also provides a foundation for further improvements in automated threat detection, secure communication and network defence.
-
-Project: Project 25 – End-to-End Cyber Defense Lab
-Course: Semester III – Cybersecurity Skill Lab
+---
+Project 25 - End-to-End Cyber Defense Lab | Semester III - Cybersecurity Skill Lab | Repository: https://github.com/chinmayi0721/Cyber-Defense-Lab
