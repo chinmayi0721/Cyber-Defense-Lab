@@ -3,7 +3,7 @@
 **End-to-End Cyber Defense Lab - Project 25, Semester III Cybersecurity Skill Lab**
 BMS College of Engineering, Bengaluru
 
-> Team details: *(add team number, team name, member names and USNs here)*
+> **Team 2 – Trojan:** Chinmayi M (1BM25CB010), Ishika A B (1BM25CB016), Grantha Raj (1BM25CB014), Jaanhvi R Singh (1BM25CB017)
 
 ## 1. Project Overview
 
