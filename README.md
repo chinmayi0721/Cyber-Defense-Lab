@@ -125,7 +125,7 @@ Stored in [`screenshots/`](screenshots/):
 | `twodevice_pcp_http_output.png` | Two-device HTTP, conversations and User-Agent |
 | `detector_no_alert.png` | Detector: normal traffic, no alert |
 | `alert_kali-kaliip.png` | Detector: ALERT and log entry |
-| `server_log.png` | HTTP server log with requests from 192.168.75.1 |
+
 
 ## 11. Setup
 
